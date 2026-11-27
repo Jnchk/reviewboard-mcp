@@ -33,6 +33,25 @@ go test ./internal/tools -run TestX -v
 
 CI (`.github/workflows/ci.yml`): gofmt check, `go vet ./...`, `go test -race ./...`.
 
+## Deployment
+
+`deploy/reviewboard-mcp.service` runs it over HTTP here; `deploy/env.example` documents every
+variable.
+
+```bash
+install -Dm644 deploy/reviewboard-mcp.service ~/.config/systemd/user/reviewboard-mcp.service
+install -Dm600 deploy/env.example ~/.config/reviewboard-mcp/env   # then fill URL and token
+go install ./cmd/reviewboard-mcp
+systemctl --user daemon-reload && systemctl --user enable --now reviewboard-mcp
+journalctl --user -u reviewboard-mcp -f
+```
+
+- Defaults are `MCP_TRANSPORT=stdio`, `MCP_ADDR=127.0.0.1:8080`, `MCP_PATH=/mcp`. The systemd
+  deployment sets `MCP_TRANSPORT=http` and `MCP_ADDR=127.0.0.1:8890`.
+- A non-loopback `MCP_ADDR` without `MCP_TOKEN` is a startup error.
+- The startup check runs before the listener opens: bad `REVIEWBOARD_URL`/`REVIEWBOARD_API_TOKEN`
+  exits non-zero, and systemd shows a restart loop rather than a dead port.
+
 ## MCP rules that are easy to break
 
 - **stdout is the JSON-RPC wire under stdio.** Any `fmt.Println` corrupts the session. Log via `slog` to stderr.
